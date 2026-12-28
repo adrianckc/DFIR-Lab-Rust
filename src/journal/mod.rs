@@ -79,7 +79,7 @@ fn check_file(meta: &Metadata, limit: u64) -> io::Result<()> {
     Ok(())
 }
 
-pub(crate) fn read_file(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
+pub(crate) fn open_file(path: &Path, limit: u64) -> io::Result<File> {
     check_file(&fs::symlink_metadata(path)?, limit)?;
     let mut options = OpenOptions::new();
     options.read(true);
@@ -96,6 +96,13 @@ pub(crate) fn read_file(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
         options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
     }
     let file = options.open(path)?;
+    let metadata = file.metadata()?;
+    check_file(&metadata, limit)?;
+    Ok(file)
+}
+
+pub(crate) fn read_file(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
+    let file = open_file(path, limit)?;
     let metadata = file.metadata()?;
     check_file(&metadata, limit)?;
     let mut bytes = Vec::with_capacity(metadata.len() as usize + 1);

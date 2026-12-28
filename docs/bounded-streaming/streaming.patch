@@ -1,0 +1,343 @@
+--- a/src/journal/mod.rs
++++ b/src/journal/mod.rs
+@@ -79,7 +79,7 @@
+     Ok(())
+ }
+ 
+-pub(crate) fn read_file(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
++pub(crate) fn open_file(path: &Path, limit: u64) -> io::Result<File> {
+     check_file(&fs::symlink_metadata(path)?, limit)?;
+     let mut options = OpenOptions::new();
+     options.read(true);
+@@ -96,6 +96,13 @@
+         options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+     }
+     let file = options.open(path)?;
++    let metadata = file.metadata()?;
++    check_file(&metadata, limit)?;
++    Ok(file)
++}
++
++pub(crate) fn read_file(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
++    let file = open_file(path, limit)?;
+     let metadata = file.metadata()?;
+     check_file(&metadata, limit)?;
+     let mut bytes = Vec::with_capacity(metadata.len() as usize + 1);
+--- a/src/v3/bundle.rs
++++ b/src/v3/bundle.rs
+@@ -1,7 +1,8 @@
+ use super::*;
+-use crate::journal::{is_reparse, new_file};
++use crate::journal::{is_reparse, new_file, open_file};
++use sha2::{Digest, Sha256};
+ use std::fs::{self, File};
+-use std::io::Write;
++use std::io::{BufWriter, Read, Write};
+ 
+ const MANIFEST: &str = "manifest.json";
+ const RAW: &str = "evidence.raw";
+@@ -9,6 +10,7 @@
+ const MAX_MANIFEST: u64 = 4096;
+ const MAX_OUTPUT: u64 = 16 * 1024 * 1024;
+ const MAX_TOTAL: u64 = 48 * 1024 * 1024;
++const REPORT_BUFFER: usize = 64 * 1024;
+ 
+ #[derive(Serialize, Deserialize)]
+ #[serde(deny_unknown_fields)]
+@@ -91,6 +93,90 @@
+         return Err(Error::other("Case exceeds 48 MiB."));
+     }
+     Ok(())
++}
++
++// Buffer renderer fragments before writing/hashing to limit both syscall and hash overhead.
++struct HashedWriter<W> {
++    inner: W,
++    hash: Sha256,
++    count: u64,
++}
++
++impl<W: Write> Write for HashedWriter<W> {
++    fn write(&mut self, data: &[u8]) -> Result<usize> {
++        let n = self.inner.write(data)?;
++        self.hash.update(&data[..n]);
++        self.count += n as u64;
++        Ok(n)
++    }
++
++    fn flush(&mut self) -> Result<()> {
++        self.inner.flush()
++    }
++}
++
++// Compare exact bytes from the already-checked handle while hashing the same bytes.
++// Never return early for a mismatch: finish reading up to the bounded EOF, so an
++// invalid manifest digest takes precedence over a replay mismatch.
++struct Replay<R> {
++    actual: R,
++    hash: Sha256,
++    count: u64,
++    equal: bool,
++}
++
++impl<R: Read> Replay<R> {
++    fn read_actual(&mut self, buf: &mut [u8]) -> Result<usize> {
++        let n = loop {
++            match self.actual.read(buf) {
++                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
++                result => break result?,
++            }
++        };
++        self.count += n as u64;
++        self.hash.update(&buf[..n]);
++        Ok(n)
++    }
++
++    fn finish(mut self) -> Result<(u64, String, bool)> {
++        let mut buf = [0u8; REPORT_BUFFER];
++        loop {
++            let n = self.read_actual(&mut buf)?;
++            if n == 0 {
++                break;
++            }
++            self.equal = false;
++        }
++        Ok((
++            self.count,
++            format!("{:x}", self.hash.finalize()),
++            self.equal,
++        ))
++    }
++}
++
++impl<R: Read> Write for Replay<R> {
++    fn write(&mut self, mut expected: &[u8]) -> Result<usize> {
++        let len = expected.len();
++        let mut buf = [0u8; REPORT_BUFFER];
++        while !expected.is_empty() {
++            let chunk = expected.len().min(buf.len());
++            let n = self.read_actual(&mut buf[..chunk])?;
++            if n == 0 {
++                self.equal = false;
++                break;
++            }
++            if buf[..n] != expected[..n] {
++                self.equal = false;
++            }
++            expected = &expected[n..];
++        }
++        Ok(len)
++    }
++
++    fn flush(&mut self) -> Result<()> {
++        Ok(())
++    }
+ }
+ 
+ pub(super) fn seal(
+@@ -123,14 +209,23 @@
+         .files
+         .insert(RAW.into(), report.source_sha256.clone());
+     let mut total = raw.len() as u64;
+-    let mut bytes = Vec::new();
+     for name in OUTPUTS {
+-        bytes.clear();
+-        report::render(name, report, &mut bytes, MAX_OUTPUT)?;
+-        total += bytes.len() as u64;
++        let mut out = BufWriter::with_capacity(
++            REPORT_BUFFER,
++            HashedWriter {
++                inner: new_file(&case.join(name))?,
++                hash: Sha256::new(),
++                count: 0,
++            },
++        );
++        report::render(name, report, &mut out, MAX_OUTPUT.min(MAX_TOTAL - total))?;
++        out.flush()?;
++        let written = out.into_inner().map_err(|e| e.into_error())?;
++        total += written.count;
+         check_total(total)?;
+-        new_file(&case.join(name))?.write_all(&bytes)?;
+-        manifest.files.insert(name.into(), digest(&bytes));
++        manifest
++            .files
++            .insert(name.into(), format!("{:x}", written.hash.finalize()));
+     }
+     let data = serde_json::to_vec(&manifest)?;
+     if data.len() as u64 > MAX_MANIFEST {
+@@ -165,26 +260,95 @@
+     }
+     manifest.capture.validate()?;
+     let mut total = data.len() as u64;
+-    let mut load = |name: &str, limit: u64| -> Result<(Vec<u8>, String)> {
+-        let bytes = read_file(&case.join(name), limit.min(MAX_TOTAL - total))?;
+-        total += bytes.len() as u64;
+-        let actual = digest(&bytes);
++    let raw = read_file(&case.join(RAW), MAX_INPUT.min(MAX_TOTAL - total))?;
++    total += raw.len() as u64;
++    let source = digest(&raw);
++    if manifest.files.get(RAW) != Some(&source) {
++        return Err(Error::other(format!("Hash mismatch: {RAW}")));
++    }
++    let report = parse::analyze(&raw, &manifest.capture, source)?;
++    drop(raw);
++    for name in OUTPUTS {
++        let limit = MAX_OUTPUT.min(MAX_TOTAL - total);
++        let file = open_file(&case.join(name), limit)?;
++        let mut out = BufWriter::with_capacity(
++            REPORT_BUFFER,
++            Replay {
++                actual: file.take(limit + 1),
++                hash: Sha256::new(),
++                count: 0,
++                equal: true,
++            },
++        );
++        report::render(name, &report, &mut out, MAX_OUTPUT)?;
++        let replay = out.into_inner().map_err(|e| e.into_error())?;
++        let (count, actual, equal) = replay.finish()?;
++        if count > limit {
++            return Err(Error::other("File exceeds size limit."));
++        }
++        total += count;
+         if manifest.files.get(name) != Some(&actual) {
+             return Err(Error::other(format!("Hash mismatch: {name}")));
+         }
+-        Ok((bytes, actual))
+-    };
+-    let (raw, source) = load(RAW, MAX_INPUT)?;
+-    let report = parse::analyze(&raw, &manifest.capture, source)?;
+-    drop(raw);
+-    let mut expected = Vec::new();
+-    for name in OUTPUTS {
+-        let (bytes, _) = load(name, MAX_OUTPUT)?;
+-        expected.clear();
+-        report::render(name, &report, &mut expected, MAX_OUTPUT)?;
+-        if bytes != expected {
++        if !equal {
+             return Err(Error::other("Report does not match replayed evidence."));
+         }
+     }
+     Ok((report, hash))
+ }
++
++#[cfg(test)]
++mod streaming_tests {
++    use super::*;
++
++    #[test]
++    fn replay_compares_and_hashes_all_bytes_across_chunks() {
++        struct ShortRead<'a>(&'a [u8]);
++        impl Read for ShortRead<'_> {
++            fn read(&mut self, buf: &mut [u8]) -> Result<usize> {
++                let n = self.0.len().min(buf.len()).min(7);
++                buf[..n].copy_from_slice(&self.0[..n]);
++                self.0 = &self.0[n..];
++                Ok(n)
++            }
++        }
++
++        let actual = vec![b'x'; REPORT_BUFFER + 11];
++        let mut changed = actual.clone();
++        changed[REPORT_BUFFER - 1] = b'y';
++        for (expected, matches) in [
++            (actual.as_slice(), true),
++            (changed.as_slice(), false),
++            (&actual[..actual.len() - 1], false),
++            (&[b'x'; REPORT_BUFFER + 12][..], false),
++        ] {
++            let mut replay = Replay {
++                actual: ShortRead(&actual),
++                hash: Sha256::new(),
++                count: 0,
++                equal: true,
++            };
++            replay.write_all(expected).unwrap();
++            let (count, hash, equal) = replay.finish().unwrap();
++            assert_eq!(count, actual.len() as u64);
++            assert_eq!(hash, digest(&actual));
++            assert_eq!(equal, matches);
++        }
++    }
++
++    #[test]
++    fn exact_file_limit_and_growth_bound() {
++        let input = vec![b'x'; REPORT_BUFFER + 1];
++        for limit in [REPORT_BUFFER as u64, REPORT_BUFFER as u64 + 1] {
++            let mut replay = Replay {
++                actual: input.as_slice().take(limit + 1),
++                hash: Sha256::new(),
++                count: 0,
++                equal: true,
++            };
++            replay.write_all(&input).unwrap();
++            let (count, _, _) = replay.finish().unwrap();
++            assert_eq!(count > limit, limit == REPORT_BUFFER as u64);
++        }
++    }
++}
+--- a/src/v3/report.rs
++++ b/src/v3/report.rs
+@@ -1,28 +1,28 @@
+ use super::*;
+ use std::io::Write;
+ 
+-struct Limited<'a> {
+-    bytes: &'a mut Vec<u8>,
++struct Limited<'a, W> {
++    out: &'a mut W,
+     limit: u64,
+ }
+ 
+-impl Write for Limited<'_> {
++impl<W: Write> Write for Limited<'_, W> {
+     fn write(&mut self, data: &[u8]) -> Result<usize> {
+         if data.len() as u64 > self.limit {
+             return Err(Error::other("Report exceeds artifact limit."));
+         }
+-        self.limit -= data.len() as u64;
+-        self.bytes.extend_from_slice(data);
+-        Ok(data.len())
++        let n = self.out.write(data)?;
++        self.limit -= n as u64;
++        Ok(n)
+     }
+ 
+     fn flush(&mut self) -> Result<()> {
+-        Ok(())
+-    }
+-}
+-
+-pub(super) fn render(name: &str, report: &Report, bytes: &mut Vec<u8>, limit: u64) -> Result<()> {
+-    let mut out = Limited { bytes, limit };
++        self.out.flush()
++    }
++}
++
++pub(super) fn render(name: &str, report: &Report, out: &mut impl Write, limit: u64) -> Result<()> {
++    let mut out = Limited { out, limit };
+     match name {
+         "report.json" => serde_json::to_writer(out, report)?,
+         "report.csv" => csv(&mut out, report)?,
+@@ -228,3 +228,21 @@
+     assert_eq!(bytes, b"\"a\"\"b\"");
+     assert!(render("report.html", &Report::default(), &mut Vec::new(), 20).is_err());
+ }
++
++#[test]
++fn streamed_renderer_exact_limit() {
++    for name in ["report.json", "report.csv", "report.html"] {
++        let mut expected = Vec::new();
++        render(name, &Report::default(), &mut expected, u64::MAX).unwrap();
++        let mut actual = Vec::new();
++        render(name, &Report::default(), &mut actual, expected.len() as u64).unwrap();
++        assert_eq!(actual, expected);
++        assert!(render(
++            name,
++            &Report::default(),
++            &mut Vec::new(),
++            expected.len() as u64 - 1
++        )
++        .is_err());
++    }
++}

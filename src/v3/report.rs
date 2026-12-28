@@ -1,28 +1,28 @@
 use super::*;
 use std::io::Write;
 
-struct Limited<'a> {
-    bytes: &'a mut Vec<u8>,
+struct Limited<'a, W> {
+    out: &'a mut W,
     limit: u64,
 }
 
-impl Write for Limited<'_> {
+impl<W: Write> Write for Limited<'_, W> {
     fn write(&mut self, data: &[u8]) -> Result<usize> {
         if data.len() as u64 > self.limit {
             return Err(Error::other("Report exceeds artifact limit."));
         }
-        self.limit -= data.len() as u64;
-        self.bytes.extend_from_slice(data);
-        Ok(data.len())
+        let n = self.out.write(data)?;
+        self.limit -= n as u64;
+        Ok(n)
     }
 
     fn flush(&mut self) -> Result<()> {
-        Ok(())
+        self.out.flush()
     }
 }
 
-pub(super) fn render(name: &str, report: &Report, bytes: &mut Vec<u8>, limit: u64) -> Result<()> {
-    let mut out = Limited { bytes, limit };
+pub(super) fn render(name: &str, report: &Report, out: &mut impl Write, limit: u64) -> Result<()> {
+    let mut out = Limited { out, limit };
     match name {
         "report.json" => serde_json::to_writer(out, report)?,
         "report.csv" => csv(&mut out, report)?,
@@ -227,4 +227,22 @@ fn hostile_cells_and_limit() {
     cell(&mut bytes, "a\"b").unwrap();
     assert_eq!(bytes, b"\"a\"\"b\"");
     assert!(render("report.html", &Report::default(), &mut Vec::new(), 20).is_err());
+}
+
+#[test]
+fn streamed_renderer_exact_limit() {
+    for name in ["report.json", "report.csv", "report.html"] {
+        let mut expected = Vec::new();
+        render(name, &Report::default(), &mut expected, u64::MAX).unwrap();
+        let mut actual = Vec::new();
+        render(name, &Report::default(), &mut actual, expected.len() as u64).unwrap();
+        assert_eq!(actual, expected);
+        assert!(render(
+            name,
+            &Report::default(),
+            &mut Vec::new(),
+            expected.len() as u64 - 1
+        )
+        .is_err());
+    }
 }
