@@ -1,0 +1,19 @@
+# Only source, build metadata, CI and the single synthetic export belong here.
+/*
+!/.gitignore
+!/.gitattributes
+!/Cargo.toml
+!/Cargo.lock
+!/README.md
+!/src/
+!/tests/
+!/.github/
+!/fixtures/
+/fixtures/*
+!/fixtures/demo.jsonl
+**/manifest.json
+**/evidence.journal.jsonl
+**/review.json
+**/timeline.json
+**/report.md
+**/ai-review*.md
