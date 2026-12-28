@@ -8,6 +8,7 @@ permissions:
 jobs:
   check:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -20,3 +21,17 @@ jobs:
       - run: cargo +stable build --locked --all-targets
       - run: cargo +stable clippy --locked --all-targets -- -D warnings
       - run: cargo +stable test --locked --all-targets
+      - run: cargo +stable build --locked --release
+      - run: cargo +stable install --path . --locked --root install-check
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 80be50b7aab8124b140b902d2bf43b48bf7cdaa6
+          path: baseline
+          persist-credentials: false
+      - run: cargo +stable build --manifest-path baseline/Cargo.toml --locked --release
+      - name: Cross-version regression (Linux)
+        if: runner.os == 'Linux'
+        run: python3 scripts/cross_version.py baseline/target/release/dfir-lab install-check/bin/dfir-lab fixtures
+      - name: Cross-version regression (Windows)
+        if: runner.os == 'Windows'
+        run: python scripts/cross_version.py baseline/target/release/dfir-lab.exe install-check/bin/dfir-lab.exe fixtures

@@ -1,8 +1,8 @@
 # Linux DFIR Lab in Rust
 
-## v0.3.0 · Offline case review / 離線案例覆核
+## v0.3.1 · Offline case review / 離線案例覆核
 
-Use one synthetic export per new case. Build with `cargo build --offline --locked --release`. Examples use the built binary on PATH. In PowerShell replace `dfir-lab` with `.\target\release\dfir-lab.exe`. Keep cases under an ignored private directory such as `target` for practice.
+Use one synthetic export per new case. Build with `cargo build --offline --locked --release`. For a fresh dependency cache, use `cargo build --locked --release` with network access. To install into Cargo’s binary directory, use `cargo install --path . --locked` (add `--offline` once dependencies are cached). Examples use the built binary on PATH. In PowerShell replace `dfir-lab` with `.\target\release\dfir-lab.exe`. Keep cases under an ignored private directory such as `target` for practice.
 
 ```console
 dfir-lab analyze target/j3 journal fixtures/v3-journal.jsonl --receipt target/j3.sha256
@@ -28,6 +28,10 @@ Use `--host NAME` and/or `--boot ID` only for a known single scope when absent. 
 - `accepted_and_opened` requires two distinct lines, strictly increasing UTC within 300 seconds, matching known host, boot, session and account, and consistent IP when the opening supplies one. A close or observed reboot breaks the pair. PID and serial never supply session identity. Account and boot claims are direct observations. `same_session_sudo_claim` and `same_session_account_change_claim` require a known, still-open host/boot/session within 300 seconds; sudo must match the session account. Account-management target is not attributed to the session user. These are review candidates only, not execution or causation evidence.
 - Limits are 8 MiB input, 30,000 physical lines, 16 KiB per parsed line, 512 retained candidates with excess counted, 16 MiB per report, 4 KiB manifest and 48 MiB total sealed files. Limit or I/O failures can leave partial output. Retry with fresh paths. Protect the private folder with local permissions, especially on Windows. The leaf input is opened without following a symlink/reparse point; use trusted stable directories without concurrent writers, alias changes or parent path substitution.
 - `verify-v3` checks the exact five entries, canonical versioned `manifest.json`, SHA-256 of `evidence.raw` and each `report.json`, `report.csv`, `report.html`, then replays the parser for byte comparison. Keep the optional manifest digest receipt independently and pass it explicitly to verification or review. The example sibling location is temporary. A receipt is unsigned. Coordinated replacement remains possible without an independently trusted digest. Neither proves acquisition history or chain of custody.
+
+### v0.3.1 compatibility and memory change
+
+The release candidate streams bounded report rendering and replay through a 64 KiB buffer, preserving the v0.3.0 manifest schema and exact evidence/report bytes. Input and output limits, default offline behavior and optional AI policy are unchanged. The historical Windows experiment observed about 22% lower peak working set for 8 MiB analysis and 33% lower for analysis and verification of 30,000 synthetic lines, without a demonstrated throughput gain. See [benchmark evidence](https://github.com/adrianckc/DFIR-Lab-Rust/tree/84822b75cacc6826e8def01d5c8e6161a76c4563/docs/bounded-streaming). The cross-version regression script exercises both executables on synthetic cases, validates artifact hashes and receipts, and tests bounds and reparse rejection. CI results are linked from the release commit.
 
 ### Optional local AI / 自選本機模型
 
