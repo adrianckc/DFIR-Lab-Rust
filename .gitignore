@@ -5,6 +5,11 @@
 !/Cargo.toml
 !/Cargo.lock
 !/README.md
+!/LICENSE
+!/NOTICE
+!/THIRD_PARTY_NOTICES.md
+!/SECURITY.md
+!/CONTRIBUTING.md
 !/src/
 !/tests/
 !/.github/

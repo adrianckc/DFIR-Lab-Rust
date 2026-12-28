@@ -1,0 +1,15 @@
+DFIR-Lab Rust
+Copyright 2026 adrianckc
+
+The project source, configuration, documentation, and included synthetic fixtures
+are made available under the Apache License, Version 2.0 (see LICENSE).
+
+This project is an independent educational DFIR lab developed with AI assistance.
+It is not affiliated with or endorsed by any employer, model vendor, or
+security product vendor.
+
+Third-party Rust dependencies are referenced by Cargo.toml and Cargo.lock,
+not vendored or distributed in this source release. See THIRD_PARTY_NOTICES.md
+for their upstream license metadata. Redistribution of compiled binaries,
+vendored dependencies, or model weights requires a separate review and
+retention of applicable third-party notices and terms.

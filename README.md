@@ -149,3 +149,9 @@ Windows 11, Rust 1.101.0 release, five timed runs after one warm-up each. AI dis
 All benchmark-generated cases were replay-verified outside timing. The unchanged legacy CLI also passed a small and 7,339,933-byte semantic comparison with Python again. The new legacy medians were 28.53 and 769.56 ms respectively (previous run 25.39 and 748.67 ms), with large-input median peak working set 25.71 MiB (previous 26.71 MiB). This shows a small observed memory reduction, not a proven speed gain. The v0.3 design limits input expansion, reuses report storage, avoids constructing omitted candidate references and exposes per-stage timings.
 
 Local acceptance: 45 test functions reported passing, including the original 28. Actual Windows symlink creation may return early when not privileged; separate reparse attribute checks run. The cross-boot and journal-session-namespace negative controls, case tamper/replay/receipt tests, exact legacy four-artifact byte parity and pseudonymized HTML/CSV row counts were independently checked. A real local Qwen3.8 synthetic audit review returned AI_REVIEW_VERIFIED and the exact two allowed evidence IDs before final review tightening; the final deterministic validator and transport tests pass. A second live replay was deferred because the GPU was busy. No real data or cloud inference was used.
+
+## License and contribution
+
+Project source, documentation and included synthetic examples are licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE), the [third-party dependency inventory](THIRD_PARTY_NOTICES.md), [contribution guidance](CONTRIBUTING.md) and [security policy](SECURITY.md).
+
+This is a GitHub source-only release; Cargo registry publication is disabled and no precompiled binaries, model weights, or real evidence are distributed. Build locally with the locked dependencies. The project is an independent lab, not an employer project or a claim of production validation.

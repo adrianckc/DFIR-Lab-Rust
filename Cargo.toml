@@ -4,6 +4,8 @@ version = "0.3.0"
 edition = "2021"
 default-run = "dfir-lab"
 publish = false
+license = "Apache-2.0"
+repository = "https://github.com/adrianckc/DFIR-Lab-Rust"
 description = "Offline synthetic Linux evidence lab and optional local review"
 
 [dependencies]
