@@ -1,0 +1,10 @@
+node=synthetic-fox type=USER_AUTH msg=audit(1735689600.001:11): pid=5 uid=0 ses=4294967295 msg='op=PAM:authentication acct="demofox" exe="/usr/sbin/sshd" addr=192.0.2.70 res=failed'
+node=synthetic-fox type=USER_LOGIN msg=audit(1735689601.111:12): pid=5 ses=27 msg='op=login acct="demofox" exe="/usr/sbin/sshd" addr=192.0.2.70 res=success'
+node=synthetic-fox type=USER_START msg=audit(1735689602.112:13): pid=5 ses=27 msg='op=PAM:session_open acct="demofox" exe="/usr/sbin/sshd" addr=192.0.2.70 res=success'
+node=synthetic-fox type=USER_END msg=audit(1735689603.113:14): pid=5 ses=27 msg='op=PAM:session_close acct="demofox" exe="/usr/sbin/sshd" addr=? res=success'
+node=synthetic-fox type=ADD_USER msg=audit(1735689604.001:15): msg='acct="demofox" res=success'
+node=synthetic-fox type=USER_MGMT msg=audit(1735689605.001:16): msg='acct="demofox" res=success'
+node=synthetic-fox type=DEL_USER msg=audit(1735689606.001:17): msg='acct="demofox" res=success'
+node=synthetic-fox type=SYSTEM_BOOT msg=audit(1735689607.001:18): pid=1 res=success
+node=synthetic-fox type=ADD_USER msg=audit(1735689608.001:19): msg='acct="demofox" other_res=success'
+node=synthetic-fox type=USER_LOGIN msg=audit(1735689609.001:20): msg='acct="demofox" res=failed res=success'

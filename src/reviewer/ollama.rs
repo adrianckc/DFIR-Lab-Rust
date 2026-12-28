@@ -49,7 +49,7 @@ fn chat_body() -> Value {
     })
 }
 
-pub(super) enum Request {
+pub(crate) enum Request {
     Tags,
     Chat(Value),
 }
@@ -69,7 +69,7 @@ pub(super) fn bounded(reader: impl Read) -> Result<Vec<u8>, Failure> {
     Ok(bytes)
 }
 
-pub(super) fn request(request: Request) -> Result<Vec<u8>, Failure> {
+pub(crate) fn request(request: Request) -> Result<Vec<u8>, Failure> {
     let seconds = match &request {
         Request::Tags => 10,
         Request::Chat(_) => 65,
@@ -128,7 +128,16 @@ struct Message {
 }
 
 pub(super) fn model(
+    api: impl FnMut(Request) -> Result<Vec<u8>, Failure>,
+) -> Result<String, Failure> {
+    select(api, MODEL, chat_body(), false)
+}
+
+pub(crate) fn select(
     mut api: impl FnMut(Request) -> Result<Vec<u8>, Failure>,
+    name: &str,
+    body: Value,
+    strict: bool,
 ) -> Result<String, Failure> {
     let bytes = api(Request::Tags)?;
     let tags: Tags = serde_json::from_slice(&bytes).map_err(|_| Failure::Json)?;
@@ -142,7 +151,7 @@ pub(super) fn model(
     let mut matches = tags
         .models
         .iter()
-        .filter(|t| t.name.as_deref() == Some(MODEL));
+        .filter(|t| t.name.as_deref() == Some(name));
     let tag = matches.next().ok_or(Failure::Invalid)?;
     if matches.next().is_some()
         || tag.size.unwrap_or(0) == 0
@@ -152,12 +161,31 @@ pub(super) fn model(
         return Err(Failure::Invalid);
     }
 
-    let bytes = api(Request::Chat(chat_body()))?;
+    if strict {
+        let entry = shape["models"]
+            .as_array()
+            .and_then(|models| models.iter().find(|m| m["name"] == name))
+            .ok_or(Failure::Invalid)?;
+        if entry.get("model").is_some_and(|model| model != name)
+            || entry.get("remote_host").is_some()
+            || entry.get("remote_model").is_some()
+        {
+            return Err(Failure::Invalid);
+        }
+    }
+    let bytes = api(Request::Chat(body))?;
     let reply: Completion = serde_json::from_slice(&bytes).map_err(|_| Failure::Json)?;
     let shape: Value = serde_json::from_slice(&bytes).map_err(|_| Failure::Json)?;
     if !shape["message"].is_object()
         || !reply.done
-        || reply.model != MODEL
+        || reply.model != name
+        || (strict
+            && (reply.message.role.as_deref() != Some("assistant")
+                || shape.get("error").is_some()
+                || shape["message"].as_object().is_none_or(|obj| {
+                    obj.keys()
+                        .any(|key| !matches!(key.as_str(), "role" | "content"))
+                })))
         || reply.done_reason != "stop"
         || reply
             .message

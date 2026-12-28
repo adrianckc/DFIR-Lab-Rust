@@ -58,7 +58,7 @@ pub(super) struct Review<'a> {
     pub triage_candidates: Vec<Candidate<'a>>,
 }
 
-pub(super) fn iso_utc(t: OffsetDateTime) -> String {
+pub(crate) fn iso_utc(t: OffsetDateTime) -> String {
     let mut text = format!(
         "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
         t.year(),
@@ -145,7 +145,7 @@ fn parse_line(line: &[u8], id: &str, labels: &mut Labels) -> Option<Event> {
     Some(event)
 }
 
-pub(super) fn timeline(mut raw: &[u8]) -> (Vec<Event>, Vec<Issue>) {
+pub(super) fn timeline(mut raw: &[u8]) -> std::io::Result<(Vec<Event>, Vec<Issue>)> {
     let mut labels = Labels::default();
     let mut events = Vec::new();
     let mut issues = Vec::new();
@@ -165,6 +165,10 @@ pub(super) fn timeline(mut raw: &[u8]) -> (Vec<Event>, Vec<Issue>) {
         if line.iter().all(|b| b.is_ascii_whitespace() || *b == 11) {
             continue;
         }
+        // Even the shortest pretty-printed rejection takes over 90 bytes.
+        if issues.len() as u64 * 90 > super::MAX_ARTIFACT {
+            return Err(std::io::Error::other("Review exceeds verification limit."));
+        }
         let id = format!("L{number:06}");
         match parse_line(line, &id, &mut labels) {
             Some(event) => events.push(event),
@@ -175,7 +179,7 @@ pub(super) fn timeline(mut raw: &[u8]) -> (Vec<Event>, Vec<Issue>) {
         }
     }
     events.sort_unstable_by(|a, b| (a.us, &a.id).cmp(&(b.us, &b.id)));
-    (events, issues)
+    Ok((events, issues))
 }
 
 pub(super) fn review<'a>(events: &'a [Event], issues: Vec<Issue>, mode: &'a str) -> Review<'a> {

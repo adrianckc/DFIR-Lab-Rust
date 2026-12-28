@@ -1,4 +1,4 @@
-use dfir_lab::{journal, reviewer};
+use dfir_lab::{journal, reviewer, v3};
 use std::env;
 use std::ffi::OsStr;
 use std::path::Path;
@@ -10,7 +10,13 @@ const HELP: &str = "Usage:
   dfir-lab verify CASE
   dfir-lab review OUTPUT
 
-Only review contacts local Ollama, using a fixed synthetic fixture.";
+  dfir-lab analyze CASE journal|auth|audit EXPORT [--host NAME] [--boot ID]
+      [--year YYYY --offset +HH:MM] [--receipt FILE] [--timings]
+  dfir-lab verify-v3 CASE [--receipt FILE]
+  dfir-lab review-case CASE OUTPUT --model NAME:TAG [--receipt FILE]
+
+RFC3164 needs year and signed UTC offset. Missing scope stays unknown.
+Only review (fixed fixture) and review-case use local Ollama. Synthetic files only.";
 
 fn main() -> ExitCode {
     let mut args = env::args_os().skip(1);
@@ -22,6 +28,16 @@ fn main() -> ExitCode {
     {
         println!("{HELP}");
         return ExitCode::SUCCESS;
+    }
+    if let Some(cmd @ ("analyze" | "verify-v3" | "review-case")) = command {
+        return match v3::run(cmd, &paths) {
+            Ok(true) => ExitCode::SUCCESS,
+            Ok(false) => ExitCode::from(2),
+            Err(error) => {
+                eprintln!("DFIR error: {error}");
+                ExitCode::from(2)
+            }
+        };
     }
     if paths.first().is_some_and(|arg| arg == "--") {
         paths.remove(0);

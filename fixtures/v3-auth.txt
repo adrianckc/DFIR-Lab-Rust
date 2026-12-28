@@ -1,0 +1,7 @@
+Jan  1 08:00:00 synthetic-fox sshd[11]: Accepted publickey for demofox from 2001:db8::1 port 22 ssh2
+Jan  1 08:00:01 synthetic-fox sshd[11]: pam_unix(sshd:session): session opened for user demofox by (uid=0)
+2025-01-01T08:00:02.012+08:00 synthetic-fox useradd[13]: new user: name=demofox, UID=1001, GID=1001, home=/home/demofox, shell=/bin/sh
+2025-01-01T00:00:03Z synthetic-fox userdel[14]: delete user 'demofox'
+2025-01-01T00:01:00Z synthetic-fox systemd[1]: Rebooting.
+2025-01-01T00:01:01 synthetic-fox systemd[1]: Rebooting.
+Jan 32 10:10:10 synthetic-fox systemd[1]: Rebooting.

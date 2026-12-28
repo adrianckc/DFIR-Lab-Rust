@@ -1,10 +1,10 @@
 [package]
 name = "dfir-lab"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 default-run = "dfir-lab"
 publish = false
-description = "Offline synthetic Linux journal lab and independent local fixture reviewer"
+description = "Offline synthetic Linux evidence lab and optional local review"
 
 [dependencies]
 regex = "1"
@@ -13,6 +13,9 @@ serde_json = "1"
 sha2 = "0.10"
 time = { version = "0.3", default-features = false, features = ["std"] }
 ureq = { version = "3", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [lints.rust]
 unsafe_code = "forbid"

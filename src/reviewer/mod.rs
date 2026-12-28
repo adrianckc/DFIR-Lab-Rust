@@ -1,5 +1,5 @@
 //! Independent four-row exercise. There is no parser, case or prompt input here.
-mod ollama;
+pub(crate) mod ollama;
 
 use serde::{Deserialize, Serialize};
 use std::fs::OpenOptions;
@@ -55,7 +55,7 @@ static ROWS: [Row; 4] = [
 ];
 
 #[derive(Clone, Copy, Debug)]
-enum Failure {
+pub(crate) enum Failure {
     Invalid,
     Json,
     Unavailable,

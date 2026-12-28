@@ -11,6 +11,10 @@
 !/fixtures/
 /fixtures/*
 !/fixtures/demo.jsonl
+!/fixtures/v3-journal.jsonl
+!/fixtures/v3-auth.txt
+!/fixtures/v3-audit.txt
+!/bench-v3.ps1
 **/manifest.json
 **/evidence.journal.jsonl
 **/review.json

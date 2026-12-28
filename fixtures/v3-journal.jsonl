@@ -1,0 +1,8 @@
+{"__REALTIME_TIMESTAMP":"1735689600000000","_HOSTNAME":"synthetic-fox","_BOOT_ID":"boot-fox","SYSLOG_IDENTIFIER":"sshd","MESSAGE":"Failed password for demofox from 192.0.2.70 port 22 ssh2"}
+{"__REALTIME_TIMESTAMP":"1735689600000001","_HOSTNAME":"synthetic-fox","_BOOT_ID":"boot-fox","SYSLOG_IDENTIFIER":"sshd","MESSAGE":"Failed password for demofox from 192.0.2.70 port 22 ssh2"}
+{"__REALTIME_TIMESTAMP":"1735689600000002","_HOSTNAME":"synthetic-fox","_BOOT_ID":"boot-fox","SYSLOG_IDENTIFIER":"sshd","MESSAGE":"Failed password for demofox from 192.0.2.70 port 22 ssh2"}
+{"__REALTIME_TIMESTAMP":"1735689900000000","_HOSTNAME":"synthetic-fox","_BOOT_ID":"boot-fox","_SYSTEMD_SESSION":"session-fox","SYSLOG_IDENTIFIER":"sshd","MESSAGE":"Accepted password for demofox from 192.0.2.70 port 22 ssh2"}
+{"__REALTIME_TIMESTAMP":"1735689901000000","_HOSTNAME":"synthetic-fox","_BOOT_ID":"boot-fox","_SYSTEMD_SESSION":"session-fox","SYSLOG_IDENTIFIER":"sshd","MESSAGE":"pam_unix(sshd:session): session opened for user demofox(uid=1000) by (uid=0)"}
+{"__REALTIME_TIMESTAMP":"1735689902000000","_HOSTNAME":"synthetic-fox","_BOOT_ID":"boot-fox","SYSLOG_IDENTIFIER":"sudo","MESSAGE":" demofox : TTY=pts/1 ; PWD=/lab ; USER=root ; COMMAND=/private-placeholder"}
+{"__REALTIME_TIMESTAMP":"1735689903000000","_HOSTNAME":"synthetic-fox","_BOOT_ID":"boot-fox","SYSLOG_IDENTIFIER":"sshd","MESSAGE":"=<script>NeverEmit</script>"}
+{bad
