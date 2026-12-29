@@ -26,3 +26,9 @@
 **/timeline.json
 **/report.md
 **/ai-review*.md
+
+!/mcp_server.py
+!/requirements-mcp.txt
+!/docs/
+!/.agents/
+__pycache__/

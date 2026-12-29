@@ -159,3 +159,7 @@ Local acceptance: 45 test functions reported passing, including the original 28.
 Project source, documentation and included synthetic examples are licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE), the [third-party dependency inventory](THIRD_PARTY_NOTICES.md), [contribution guidance](CONTRIBUTING.md) and [security policy](SECURITY.md).
 
 This is a GitHub source-only release; Cargo registry publication is disabled and no precompiled binaries, model weights, or real evidence are distributed. Build locally with the locked dependencies. The project is an independent lab, not an employer project or a claim of production validation.
+
+## Optional DFIR Review Skill + MCP
+
+The local, synthetic-only stdio adapter and repo-scoped skill support fixed journal, auth and audit demo reviews using the actual Rust binary. See [setup, protocol and security boundaries](docs/MCP.md). The existing CLI is independent of Python; no real evidence, network or automated response is exposed. This is a separate capability release.

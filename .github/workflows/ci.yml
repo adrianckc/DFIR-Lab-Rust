@@ -35,3 +35,29 @@ jobs:
       - name: Cross-version regression (Windows)
         if: runner.os == 'Windows'
         run: python scripts/cross_version.py baseline/target/release/dfir-lab.exe install-check/bin/dfir-lab.exe fixtures
+      - name: MCP SDK tests (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv .venv-mcp
+          .venv-mcp/bin/python -m pip install -r requirements-mcp.txt
+          .venv-mcp/bin/python -m pip check
+          .venv-mcp/bin/python -m unittest discover -s tests -p test_mcp.py -v
+      - name: MCP SDK tests (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          python -m venv .venv-mcp
+          .venv-mcp/Scripts/python.exe -m pip install -r requirements-mcp.txt
+          .venv-mcp/Scripts/python.exe -m pip check
+          .venv-mcp/Scripts/python.exe -m unittest discover -s tests -p test_mcp.py -v
+      - name: Audit optional MCP environment (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv .venv-audit
+          .venv-audit/bin/python -m pip install pip-audit==2.10.1
+          .venv-audit/bin/pip-audit --path .venv-mcp/lib/$(.venv-mcp/bin/python -c 'import sys; print("python%d.%d" % sys.version_info[:2])')/site-packages
+      - name: Audit optional MCP environment (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          python -m venv .venv-audit
+          .venv-audit/Scripts/python.exe -m pip install pip-audit==2.10.1
+          .venv-audit/Scripts/pip-audit.exe --path .venv-mcp/Lib/site-packages

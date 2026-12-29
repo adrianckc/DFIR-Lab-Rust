@@ -23,6 +23,10 @@ fn main() -> ExitCode {
     let command = args.next();
     let command = command.as_deref().and_then(OsStr::to_str);
     let mut paths: Vec<_> = args.collect();
+    if command == Some("--version") && paths.is_empty() {
+        println!("dfir-lab {}", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
     if matches!(command, Some("-h" | "--help"))
         || matches!(paths.as_slice(), [flag] if flag == "--help" || flag == "-h")
     {
