@@ -162,4 +162,6 @@ This is a GitHub source-only release; Cargo registry publication is disabled and
 
 ## Optional DFIR Review Skill + MCP
 
+**Optional event-driven lab:** [SOC Event Gateway v1.0.0](https://github.com/adrianckc/ClosureLens-Public/blob/soc-events-v1.0.0/soc_events/README.md) accepts signed, fixed synthetic events for the pinned standalone DFIR Lab Rust engine via a shared local-only HTTP gateway, with persistent deduplication, bounded queue/retries and human review. It is a separate optional capability, not a live integration or operational approval; existing app/CLI/MCP behavior remains unchanged.
+
 The local, synthetic-only stdio adapter and repo-scoped skill support fixed journal, auth and audit demo reviews using the actual Rust binary. See [setup, protocol and security boundaries](docs/MCP.md). The existing CLI is independent of Python; no real evidence, network or automated response is exposed. This is a separate capability release.
