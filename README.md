@@ -33,6 +33,10 @@ Use `--host NAME` and/or `--boot ID` only for a known single scope when absent. 
 
 The release candidate streams bounded report rendering and replay through a 64 KiB buffer, preserving the v0.3.0 manifest schema and exact evidence/report bytes. Input and output limits, default offline behavior and optional AI policy are unchanged. The historical Windows experiment observed about 22% lower peak working set for 8 MiB analysis and 33% lower for analysis and verification of 30,000 synthetic lines, without a demonstrated throughput gain. See [benchmark evidence](https://github.com/adrianckc/DFIR-Lab-Rust/tree/84822b75cacc6826e8def01d5c8e6161a76c4563/docs/bounded-streaming). The cross-version regression script exercises both executables on synthetic cases, validates artifact hashes and receipts, and tests bounds and reparse rejection. CI results are linked from the release commit.
 
+### Optional synthetic binary-evidence experiment (Zword)
+
+[Independent laboratory exercise](experiments/zword/README.md): a self-authored x86-64 ELF, three arithmetic assertions, two function-level pseudocode checks and original instruction-byte comparisons. This separate experiment uses an explicitly verified Zword MCP in an isolated Linux environment. It is not part of the Rust runtime or the v3 sealed log receipt, and makes no production or malware-detection claims.
+
 ### Optional local AI / 自選本機模型
 
 ```console

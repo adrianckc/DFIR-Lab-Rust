@@ -32,3 +32,15 @@
 !/docs/
 !/.agents/
 __pycache__/
+
+# Optional synthetic binary experiment: allow only source and expected checks.
+!/experiments/
+/experiments/*
+!/experiments/zword/
+/experiments/zword/*
+!/experiments/zword/README.md
+!/experiments/zword/pilot.s
+!/experiments/zword/expected.json
+!/experiments/zword/verify.py
+!/experiments/zword/test_verify.py
+!/experiments/zword/VALIDATION.md

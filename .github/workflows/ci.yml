@@ -21,6 +21,8 @@ jobs:
       - run: cargo +stable build --locked --all-targets
       - run: cargo +stable clippy --locked --all-targets -- -D warnings
       - run: cargo +stable test --locked --all-targets
+      - name: Synthetic Zword independent byte-evidence unit checks
+        run: python -m unittest discover -s experiments/zword -v
       - run: cargo +stable build --locked --release
       - run: cargo +stable install --path . --locked --root install-check
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
