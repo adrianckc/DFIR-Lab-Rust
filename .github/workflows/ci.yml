@@ -39,6 +39,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           python3 -m venv .venv-mcp
+          .venv-mcp/bin/python -m pip install pip==26.3.1
           .venv-mcp/bin/python -m pip install -r requirements-mcp.txt
           .venv-mcp/bin/python -m pip check
           .venv-mcp/bin/python -m unittest discover -s tests -p test_mcp.py -v
@@ -46,6 +47,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           python -m venv .venv-mcp
+          .venv-mcp/Scripts/python.exe -m pip install pip==26.3.1
           .venv-mcp/Scripts/python.exe -m pip install -r requirements-mcp.txt
           .venv-mcp/Scripts/python.exe -m pip check
           .venv-mcp/Scripts/python.exe -m unittest discover -s tests -p test_mcp.py -v

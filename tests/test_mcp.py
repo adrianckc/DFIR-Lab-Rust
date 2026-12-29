@@ -115,6 +115,8 @@ class ReviewTests(unittest.TestCase):
                     await session.initialize()
                     tools = (await session.list_tools()).tools
                     self.assertEqual([t.name for t in tools], ["review_synthetic_case"])
+                    self.assertFalse(tools[0].inputSchema["additionalProperties"])
+                    self.assertEqual(set(tools[0].outputSchema["required"]), {"fixture", "synthetic_only", "integrity", "counts", "timeline", "candidates", "issues", "truncated", "warning"})
                     self.assertTrue(tools[0].annotations.readOnlyHint)
                     self.assertFalse(tools[0].annotations.openWorldHint)
                     self.assertFalse(tools[0].annotations.destructiveHint)

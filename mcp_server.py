@@ -7,7 +7,7 @@ import re
 import stat
 import subprocess
 import tempfile
-from typing import Any, Literal
+from typing import Literal
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
@@ -32,6 +32,48 @@ class Request(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     fixture: Fixture
     limit: int = Field(default=LIMIT, ge=1, le=LIMIT)
+
+class DerivedModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+class Integrity(DerivedModel):
+    engine_version: Literal["dfir-lab 0.3.1"]
+    replay_verified: Literal[True]
+    receipt_verified: Literal[True]
+    receipt_trust: Literal["unsigned_ephemeral"]
+
+class Counts(DerivedModel):
+    physical_lines: int = Field(ge=0, le=30_000)
+    observations: int = Field(ge=0, le=LIMIT)
+    candidates: int = Field(ge=0, le=LIMIT)
+    issues: int = Field(ge=0, le=LIMIT)
+    omitted_candidates: int = Field(ge=0, le=30_000)
+
+class Observation(DerivedModel):
+    id: str
+    utc: str
+    kind: str
+    missing: list[str] = Field(max_length=5)
+
+class Candidate(DerivedModel):
+    id: str
+    rule: str
+    evidence: list[str] = Field(max_length=11)
+
+class Issue(DerivedModel):
+    id: str
+    reason: str
+
+class ReviewResult(DerivedModel):
+    fixture: Fixture
+    synthetic_only: Literal[True]
+    integrity: Integrity
+    counts: Counts
+    timeline: list[Observation] = Field(max_length=LIMIT)
+    candidates: list[Candidate] = Field(max_length=LIMIT)
+    issues: list[Issue] = Field(max_length=LIMIT)
+    truncated: bool
+    warning: str
 
 def checked_path(path: Path, directory: bool = False) -> Path:
     """Reject symlinks/reparse points, including ancestors, on trusted stable paths."""
@@ -121,6 +163,12 @@ def review(request: Request) -> dict:
     return result
 
 class StrictMCP(FastMCP):
+    async def list_tools(self):
+        tools = await super().list_tools()
+        for tool in tools:
+            tool.inputSchema["additionalProperties"] = False
+        return tools
+
     async def call_tool(self, name, arguments):
         # SDK FastMCP normally accepts extras and may echo invalid arguments.
         # Reject them before SDK conversion or dispatch.
@@ -141,10 +189,10 @@ finally:
 
 @server.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                         idempotentHint=True, openWorldHint=False))
-def review_synthetic_case(request: Request) -> dict[str, Any]:
+def review_synthetic_case(request: Request) -> ReviewResult:
     """Replay one bundled synthetic fixture using the local Rust binary; return bounded derived review fields."""
     try:
-        return review(request)
+        return ReviewResult.model_validate(review(request))
     except Exception:
         raise ToolError("Synthetic review unavailable or rejected. Check the trusted local build and bundled fixtures.") from None
 

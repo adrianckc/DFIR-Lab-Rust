@@ -11,10 +11,12 @@ Use a trusted checkout in a stable directory (no symlinks, reparse points, concu
 
 Windows:
 
+    .venv-mcp\Scripts\python.exe -m pip install pip==26.3.1
     .venv-mcp\Scripts\python.exe -m pip install -r requirements-mcp.txt
 
 Linux:
 
+    .venv-mcp/bin/python -m pip install pip==26.3.1
     .venv-mcp/bin/python -m pip install -r requirements-mcp.txt
 
 The pinned official MCP SDK v1.30.0 and transitives are isolated in the venv. Building and installation may require network access; runtime does not use a network, local model or credentials. The optional server never builds, downloads, selects another executable, or loads a dotenv file.
